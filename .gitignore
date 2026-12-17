@@ -1,0 +1,34 @@
+# Gowin EDA (arquivos gerados de síntese, PnR e estado da IDE)
+fpga/**/impl/
+fpga/impl/
+*.gprj.user
+*.gpa
+*.log
+*.rpt
+
+# Firmware RISC-V bare-metal (artefatos de compilação)
+firmware/build/
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.lst
+*.map
+*.sym
+
+# Simulação (Icarus Verilog / GTKWave)
+sim/build/
+*.vvp
+*.vcd
+*.fst
+*.lxt
+*.lxt2
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Sistema / Editor
+.DS_Store
+Thumbs.db
