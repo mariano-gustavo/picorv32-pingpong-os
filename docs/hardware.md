@@ -48,7 +48,38 @@ Decodificação de endereços no barramento nativo do `picorv32`:
 | `0x1000_2000` – `0x1000_2FFF` | 4 KB | **Timer / SysTick** (32-bit @ 27 MHz) | Fase 1 | Planejado |
 | `0x1000_3000` – `0x1000_3FFF` | 4 KB | **Controlador de IRQ** | Fase 2 | Planejado |
 
-> Todos os registradores MMIO são acessados em palavras de 32 bits alinhadas (`offset` múltiplo de 4 bytes). Bits marcados como *Reservado* retornam `0` na leitura e devem ser escritos como `0`.
+> Todos os registradores MMIO são acessados em palavras de 32 bits alinhadas (`offset` múltiplo de 4 bytes). Bits marcados como *Reservado* retornam `0` na leitura e devem ser escritos como `0`. Endereços não mapeados completam a transação em 1 ciclo e retornam `0xDEAD_BEEF` na leitura (evitando travamento do barramento).
+
+### 3.1 Tamanho Total e Distribuição da Memória do Sistema
+
+- **Memória principal (SRAM unificada):** **8 KB (8.192 bytes / 2.048 palavras de 32 bits)** em BSRAM interna (`0x0000_0000` – `0x0000_1FFF`).
+  - Arquitetura **Von Neumann**: instruções e dados compartilham o mesmo bloco de 8 KB (não há ROM/Flash separada; a imagem `firmware.hex` é carregada na BSRAM durante a síntese).
+- **Espaço MMIO (Periféricos):** **16 KB** alocados (`0x1000_0000` – `0x1000_3FFF`), divididos em 4 blocos de 4 KB (`GPIO`, `UART`, `Timer`, `IRQ`).
+
+#### Distribuição Interna dos 8 KB de SRAM (`firmware/linker.ld`)
+
+```text
+0x0000_2000  +-----------------------------------+  <- _stack_top (STACKADDR)
+             |              Stack                |
+             |          (cresce para ↓)          |
+             |                 v                 |
+             |                                   |
+             |           Espaço Livre            |
+             |                                   |
+_bss_end     +-----------------------------------+
+             |  .bss / .sbss / COMMON            |  (zerado no boot por start.S)
+_bss_start   +-----------------------------------+
+             |  .data / .sdata                   |  (variáveis globais inicializadas)
+             +-----------------------------------+
+             |  .rodata / .srodata               |  (constantes e strings)
+             +-----------------------------------+
+             |  .text                            |  (código compilado em C)
+             +-----------------------------------+
+0x0000_0000  |  .text.start (_start)             |  <- PROGADDR_RESET (start.S)
+             +-----------------------------------+
+```
+
+> **Atenção em C bare-metal:** Como código, dados e *stack* compartilham os mesmos **8 KB**, evite arrays grandes na *stack* ou recursão profunda para não colidir com `.bss`/`.data` (*stack overflow*). O uso exato de `.text`, `.data` e `.bss` é exibido a cada compilação pelo `riscv-none-elf-size`.
 
 ---
 

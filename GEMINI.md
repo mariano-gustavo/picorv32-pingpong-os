@@ -17,7 +17,7 @@
 ## Estrutura de Diretórios
 - `rtl/` — Verilog sintetizável (`rtl/cpu/picorv32.v`, `rtl/mem/sram.v`, `rtl/periph/`, e futuro `rtl/soc_top.v`).
 - `fpga/` — Projeto Gowin EDA para a Tang Nano 9K e `fpga/constraints/` (`.cst`, `.sdc`); `fpga/impl/` é ignorado no Git.
-- `firmware/` — Projeto único em C bare-metal (`src/`, `inc/`, `linker.ld`, `Makefile`; compilado com `riscv-none-elf-gcc` para `firmware/build/`).
+- `firmware/` — Projeto único em C bare-metal (`src/`, `inc/`, `tests/` para testes unitários no PC host com `gcc` nativo, `linker.ld`, `Makefile`; compilado com `riscv-none-elf-gcc` para `firmware/build/`).
 - `sim/` — Testbenches de simulação RTL (`iverilog`/`vvp`; saídas em `sim/build/`).
 - `scripts/` — Scripts auxiliares em Python (ex.: conversão `.bin` → `firmware.hex` em palavras de 32 bits).
 - `docs/` — Documentação técnica do projeto (ex.: [docs/hardware.md](docs/hardware.md) com mapa de memória, pinagem e registradores MMIO).

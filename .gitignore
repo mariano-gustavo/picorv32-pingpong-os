@@ -8,6 +8,8 @@ fpga/impl/
 
 # Firmware RISC-V bare-metal (artefatos de compilação)
 firmware/build/
+firmware/tests/build/
+*.exe
 *.o
 *.d
 *.elf
