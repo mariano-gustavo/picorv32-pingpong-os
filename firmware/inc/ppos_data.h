@@ -20,4 +20,24 @@ typedef struct task_t
     uint8_t stack[256] __attribute__((aligned(16)));    
 } task_t;
 
+typedef struct
+{
+
+} semaphore_t;
+
+typedef struct
+{
+
+} mutex_t;
+
+typedef struct
+{
+
+} barrier_t;
+
+typedef struct
+{
+
+} mqueue_t;
+
 #endif
