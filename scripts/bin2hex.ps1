@@ -29,3 +29,11 @@ if ($OutDir -and -not (Test-Path $OutDir)) {
 
 [System.IO.File]::WriteAllLines($OutputHex, $Lines)
 Write-Host "Gerado $OutputHex ($($Bytes.Length) bytes uteis / $MaxBytes bytes SRAM)"
+
+$RootDir = Split-Path -Parent $PSScriptRoot
+$FpgaDir = Join-Path $RootDir "fpga\tang_nano_9k"
+if (Test-Path $FpgaDir) {
+    $FpgaHex = Join-Path $FpgaDir "firmware.hex"
+    Copy-Item -Path $OutputHex -Destination $FpgaHex -Force
+    Write-Host "Copiado para $FpgaHex"
+}

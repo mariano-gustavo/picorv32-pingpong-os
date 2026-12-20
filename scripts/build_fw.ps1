@@ -79,6 +79,13 @@ for ($i = 0; $i -lt $MaxBytes; $i += 4) {
 [System.IO.File]::WriteAllLines($HexFile, $Lines)
 Write-Host ">> Gerado $HexFile ($($Bytes.Length) bytes uteis / $MaxBytes bytes SRAM)"
 
+$FpgaDir = Join-Path $RootDir "fpga\tang_nano_9k"
+if (Test-Path $FpgaDir) {
+    $FpgaHex = Join-Path $FpgaDir "firmware.hex"
+    Copy-Item -Path $HexFile -Destination $FpgaHex -Force
+    Write-Host ">> Copiado para $FpgaHex"
+}
+
 if ($Disasm) {
     $LstFile = Join-Path $BuildDir "firmware.lst"
     & riscv-none-elf-objdump -d -S $ElfFile | Out-File -FilePath $LstFile -Encoding ascii
