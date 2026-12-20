@@ -22,7 +22,7 @@ static void busy_delay(uint32_t loops)
     }
 }
 
-static void BodyPing(void *arg)
+static void Body(void *arg)
 {
     uint32_t led_mask = (uint32_t)(uintptr_t)arg;
 
@@ -30,21 +30,7 @@ static void BodyPing(void *arg)
     {
         GPIO_OUT = led_mask;
         busy_delay(DELAY_LOOPS);
-        task_switch(&Pong);
-    }
-
-    task_exit(0);
-}
-
-static void BodyPong(void *arg)
-{
-    uint32_t led_mask = (uint32_t)(uintptr_t)arg;
-
-    for (int i = 0; i < 4; i++)
-    {
-        GPIO_OUT = led_mask;
-        busy_delay(DELAY_LOOPS);
-        task_switch(&Ping);
+        task_yield();
     }
 
     task_exit(0);
@@ -54,10 +40,10 @@ int main(void)
 {
     ppos_init();
 
-    task_init(&Ping, BodyPing, (void *)(uintptr_t)0x01); /* LED0 */
-    task_init(&Pong, BodyPong, (void *)(uintptr_t)0x02); /* LED1 */
+    task_init(&Ping, Body, (void *)(uintptr_t)0x01); /* LED0 */
+    task_init(&Pong, Body, (void *)(uintptr_t)0x02); /* LED1 */
 
-    task_switch(&Ping);
+    task_yield();
 
     /* Quando Ping chamar task_exit(0), a execucao volta para ca e acende todos os 6 LEDs */
     GPIO_OUT = 0x3F;

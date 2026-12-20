@@ -91,5 +91,6 @@ make -C firmware/tests TEST=testafila SRCS="../src/queue.c"
 - **Hardware:** `sram.v` (`wre[3:0]`), `gpio.v` e `soc_top.v` validados em simulação e na Tang Nano 9K.
 - **Firmware / Mini-RTOS (PingPongOS):**
   - [x] **P0** — Fila genérica circular duplamente encadeada (`queue.h` / `queue.c`) validada no host (`testafila.c`).
-  - [x] **P1/P2** — Troca de contexto cooperativa em RISC-V (`context.S` + `task_trampoline`) e gestão básica de tarefas (`ppos_core.c`) validadas com Ping-Pong de LEDs.
-  - [ ] **Próximos passos:** `UART` (`0x1000_1000`), `Timer` (`0x1000_2000`), dispatcher (`P3`) e interrupções (`IRQ`, Fase 2).
+  - [x] **P1/P2** — Troca de contexto cooperativa em RISC-V (`context.S` + `task_trampoline`) e gestão básica de tarefas (`ppos_core.c`) validadas na placa.
+  - [x] **P3** — Dispatcher, escalonador FCFS e `task_yield()` validados na Tang Nano 9K com tarefas cooperativas nos LEDs.
+  - [ ] **Próximos passos:** `UART` (`0x1000_1000`), `Timer` (`0x1000_2000`), escalonamento por prioridades (`P4`) e interrupções (`IRQ`, Fase 2).

@@ -3,9 +3,19 @@
 #include "queue.h"
 #include "context.h"
 
+// Variaveis globais ==========================================================
 static task_t main_task;
 static task_t *current_task = NULL;
+static task_t dispatcher_task;
 static int next_id = 1;
+static int user_task;
+
+// Fila de tarefas prontas para execução
+static task_t *ready_queue = NULL;
+
+//=============================================================================
+static void dispatcher(void *arg);
+static task_t *scheduler(void);
 
 void ppos_init()
 {
@@ -14,11 +24,16 @@ void ppos_init()
     main_task.id = 0;
     main_task.state = TASK_RUNNING;
     current_task = &main_task;
+    task_init(&dispatcher_task, (void *) dispatcher, NULL);
 }
 
 int task_init (task_t *task, void  (*start_func)(void *), void   *arg)
 {
-    if(!task || next_id >= TASKS_MAX || !start_func)
+    if(task != &dispatcher_task && user_task >= TASKS_MAX)
+    {
+        return -1;
+    }
+    if(task == NULL || start_func == NULL)
     {
         return -1;
     }
@@ -42,6 +57,12 @@ int task_init (task_t *task, void  (*start_func)(void *), void   *arg)
     task->id = next_id++;
     task->state = TASK_READY;
     task->sp = (uint32_t) stack_top;
+
+    if(task != &dispatcher_task &&  user_task < TASKS_MAX)
+    {
+        queue_append((queue_t **) &ready_queue, (queue_t *) task);
+        user_task++;
+    }
     return task->id;
 }
 
@@ -75,5 +96,55 @@ void task_exit (int exit_code)
 {
     (void) exit_code; // unused parameter
     current_task->state = TASK_TERMINATED;
-    task_switch(&main_task);
+    if(current_task == &dispatcher_task)
+    {
+        task_switch(&main_task);
+    }
+    else
+    {
+        task_switch(&dispatcher_task);
+    }
+}
+static void dispatcher(void *arg)
+{
+    (void) arg;
+    while( user_task > 0)
+    {
+        task_t *next = scheduler();
+        if(next != NULL)
+        {
+            task_switch(next);
+            if(next->state == TASK_TERMINATED)
+            {
+                user_task--;
+            }
+        }
+    }
+    task_exit(0);
+}
+
+void task_yield ()
+{
+    if(current_task == &dispatcher_task)
+    {
+        return;
+    }
+
+    current_task->state = TASK_READY;
+    if(current_task != &main_task)
+    {
+        queue_append((queue_t **) &ready_queue, (queue_t *) current_task);
+    }
+    task_switch(&dispatcher_task);
+}
+
+static task_t *scheduler()
+{
+    if(ready_queue == NULL)
+    {
+        return NULL;
+    }
+    task_t *next_task = ready_queue;
+    queue_remove((queue_t **) &ready_queue, (queue_t *) next_task);
+    return next_task;
 }
