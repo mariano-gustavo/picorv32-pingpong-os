@@ -99,7 +99,7 @@ if ($Sim) {
     Write-Host ">> Compilando simulacao do SoC (iverilog)"
     Push-Location $RootDir
     try {
-        & iverilog -o $VvpFile sim/tb_soc.v rtl/soc_top.v rtl/cpu/picorv32.v rtl/mem/sram.v rtl/periph/gpio.v
+        & iverilog -o $VvpFile sim/tb_soc.v rtl/soc_top.v rtl/cpu/picorv32.v rtl/mem/sram.v rtl/periph/gpio.v rtl/periph/uart.v rtl/periph/timer.v
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Write-Host ">> Executando simulacao (vvp)"
         & vvp $VvpFile

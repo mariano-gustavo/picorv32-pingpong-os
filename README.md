@@ -29,8 +29,8 @@ Este projeto utiliza assistência de IA de forma delimitada (regras documentadas
 - **Memória:** 8 KB de SRAM unificada em BSRAM (`0x0000_0000` – `0x0000_1FFF`, *stack* em `0x0000_2000`).
 - **Periféricos MMIO (blocos de 4 KB a partir de `0x1000_0000`):**
   - `0x1000_0000` — **GPIO** (6 LEDs + Botão `S2`) — *Validado (sim + placa)*
-  - `0x1000_1000` — **UART** (USB-UART BL702) — *Planejado (Fase 1)*
-  - `0x1000_2000` — **Timer / SysTick** (32-bit @ 27 MHz) — *Planejado (Fase 1)*
+  - `0x1000_1000` — **UART** (USB-UART BL702) — *Validado (sim)*
+  - `0x1000_2000` — **Timer / SysTick** (32-bit @ 27 MHz) — *Validado (sim)*
   - `0x1000_3000` — **Controlador de IRQ** — *Planejado (Fase 2)*
 
 Documentação completa de pinagem, mapa de memória e registradores: **[docs/hardware.md](docs/hardware.md)** (esquemático da placa em [docs/Tang_Nano_9k_3672_Schematic.pdf](docs/Tang_Nano_9k_3672_Schematic.pdf)).
@@ -88,7 +88,7 @@ make -C firmware/tests TEST=testafila SRCS="../src/queue.c"
 
 ## Progresso Atual
 
-- **Hardware:** `sram.v` (`wre[3:0]`), `gpio.v` e `soc_top.v` validados em simulação e na Tang Nano 9K.
+- **Hardware:** `sram.v` (`wre[3:0]`), `gpio.v` e `soc_top.v` validados na Tang Nano 9K; `uart.v` (`0x1000_1000`) e `timer.v` (`0x1000_2000`) implementados e validados em simulação (`iverilog`).
 - **Firmware / Mini-RTOS (PingPongOS):**
   - [x] **P0** — Fila genérica circular duplamente encadeada (`queue.h` / `queue.c`) validada no host (`testafila.c`).
   - [x] **P1/P2** — Troca de contexto cooperativa em RISC-V (`context.S` + `task_trampoline`) e gestão básica de tarefas (`ppos_core.c`) validadas na placa.

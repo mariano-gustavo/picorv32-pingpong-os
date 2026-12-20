@@ -44,8 +44,8 @@ Decodificação de endereços no barramento nativo do `picorv32`:
 | :--- | :---: | :--- | :---: | :---: |
 | `0x0000_0000` – `0x0000_1FFF` | 8 KB | **SRAM Interna** (`sram.v`) | Fase 1 | Validado (sim + placa) |
 | `0x1000_0000` – `0x1000_0FFF` | 4 KB | **GPIO** (6 LEDs + Botão S2) | Fase 1 | Validado (sim + placa) |
-| `0x1000_1000` – `0x1000_1FFF` | 4 KB | **UART** (USB-UART BL702) | Fase 1 | Planejado |
-| `0x1000_2000` – `0x1000_2FFF` | 4 KB | **Timer / SysTick** (32-bit @ 27 MHz) | Fase 1 | Planejado |
+| `0x1000_1000` – `0x1000_1FFF` | 4 KB | **UART** (USB-UART BL702) | Fase 1 | Validado (sim) |
+| `0x1000_2000` – `0x1000_2FFF` | 4 KB | **Timer / SysTick** (32-bit @ 27 MHz) | Fase 1 | Validado (sim) |
 | `0x1000_3000` – `0x1000_3FFF` | 4 KB | **Controlador de IRQ** | Fase 2 | Planejado |
 
 > Todos os registradores MMIO são acessados em palavras de 32 bits alinhadas (`offset` múltiplo de 4 bytes). Bits marcados como *Reservado* retornam `0` na leitura e devem ser escritos como `0`. Endereços não mapeados completam a transação em 1 ciclo e retornam `0xDEAD_BEEF` na leitura (evitando travamento do barramento).
@@ -162,7 +162,7 @@ Integra os periféricos do SoC às entradas `irq[31:0]` do `picorv32` (`ENABLE_I
 - **Fase 1 (Base do SoC + Periféricos por Polling):**
   - [x] Atualizar `rtl/mem/sram.v` para suportar `wre[3:0]` (`mem_wstrb`) + testbench `sim/tb_sram.v` *(validado em simulação e na Tang Nano 9K)*.
   - [x] Implementar `rtl/periph/gpio.v` e `rtl/soc_top.v` (CPU + SRAM + GPIO) + constraints da Tang Nano 9K (`fpga/constraints/`) *(validado em simulação e na Tang Nano 9K)*.
-  - [ ] Implementar `rtl/periph/uart.v` (TX/RX 8N1) + testbench `sim/tb_uart.v`.
-  - [ ] Implementar `rtl/periph/timer.v` (32-bit com `AUTO_RELOAD` e `MATCH`) + testbench.
+  - [x] Implementar `rtl/periph/uart.v` (TX/RX 8N1) + testbench `sim/tb_uart.v` *(validado em simulação)*.
+  - [x] Implementar `rtl/periph/timer.v` (32-bit com `AUTO_RELOAD` e `MATCH`) + testbench `sim/tb_timer.v` *(validado em simulação)*.
 - **Fase 2 (Interrupções):**
   - [ ] Habilitar `ENABLE_IRQ = 1` no `picorv32` em `rtl/soc_top.v`, implementar `rtl/periph/irq_ctrl.v` e conectar Timer, UART RX e Botão S2 + testbench de IRQ.

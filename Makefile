@@ -4,7 +4,7 @@ SIM       = sim
 SIM_BUILD = sim/build
 
 # Arquivos RTL e Testbench
-RTL_SRCS  = $(RTL)/soc_top.v $(RTL)/cpu/picorv32.v $(RTL)/mem/sram.v $(RTL)/periph/gpio.v
+RTL_SRCS  = $(RTL)/soc_top.v $(RTL)/cpu/picorv32.v $(RTL)/mem/sram.v $(RTL)/periph/gpio.v $(RTL)/periph/uart.v $(RTL)/periph/timer.v
 TB_FILE   = $(SIM)/tb_soc.v
 OUTPUT    = $(SIM_BUILD)/soc.vvp
 VCD_FILE  = $(SIM_BUILD)/soc.vcd
@@ -31,13 +31,17 @@ run:
 wave:
 	gtkwave $(VCD_FILE)
 
-# Roda os testbenches unitarios (SRAM e GPIO)
+# Roda os testbenches unitarios (SRAM, GPIO, UART e Timer)
 test:
 	powershell -Command "New-Item -ItemType Directory -Force -Path '$(SIM_BUILD)' | Out-Null"
 	iverilog -o $(SIM_BUILD)/tb_sram.vvp $(SIM)/tb_sram.v $(RTL)/mem/sram.v
 	vvp $(SIM_BUILD)/tb_sram.vvp
 	iverilog -o $(SIM_BUILD)/tb_gpio.vvp $(SIM)/tb_gpio.v $(RTL)/periph/gpio.v
 	vvp $(SIM_BUILD)/tb_gpio.vvp
+	iverilog -o $(SIM_BUILD)/tb_uart.vvp $(SIM)/tb_uart.v $(RTL)/periph/uart.v
+	vvp $(SIM_BUILD)/tb_uart.vvp
+	iverilog -o $(SIM_BUILD)/tb_timer.vvp $(SIM)/tb_timer.v $(RTL)/periph/timer.v
+	vvp $(SIM_BUILD)/tb_timer.vvp
 
 # Limpa artefatos de build do firmware e simulacao
 clean:

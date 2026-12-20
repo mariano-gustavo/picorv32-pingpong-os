@@ -5,7 +5,9 @@ module soc_top #(
     input  wire       clk,       // 27 MHz (pino 52)
     input  wire       btn_s1_n,  // Reset físico ativo-baixo (pino 3)
     input  wire       btn_s2_n,  // Botão usuário ativo-baixo (pino 4)
-    output wire [5:0] led_n      // 6 LEDs on-board ativo-baixo (pinos 10,11,13,14,15,16)
+    output wire [5:0] led_n,     // 6 LEDs on-board ativo-baixo (pinos 10,11,13,14,15,16)
+    output wire       uart_tx,   // TX da FPGA -> RX do BL702 (pino 17)
+    input  wire       uart_rx    // RX da FPGA <- TX do BL702 (pino 18)
 );
 
     // -------------------------------------------------------------------------
@@ -76,18 +78,30 @@ module soc_top #(
 
     // -------------------------------------------------------------------------
     // Decodificação de endereços
-    //   0x0000_0000 - 0x0000_1FFF : SRAM (8 KB)
-    //   0x1000_0000 - 0x1000_0FFF : GPIO (4 KB)
+    //   0x0000_0000 - 0x0000_1FFF : SRAM  (8 KB)
+    //   0x1000_0000 - 0x1000_0FFF : GPIO  (4 KB)
+    //   0x1000_1000 - 0x1000_1FFF : UART  (4 KB)
+    //   0x1000_2000 - 0x1000_2FFF : Timer (4 KB)
     // -------------------------------------------------------------------------
-    wire sram_sel = mem_valid && (mem_addr[31:13] == 19'd0);
-    wire gpio_sel = mem_valid && (mem_addr[31:12] == 20'h10000);
-    wire unmapped_sel = mem_valid && !sram_sel && !gpio_sel;
+    wire sram_sel     = mem_valid && (mem_addr[31:13] == 19'd0);
+    wire gpio_sel     = mem_valid && (mem_addr[31:12] == 20'h10000);
+    wire uart_sel     = mem_valid && (mem_addr[31:12] == 20'h10001);
+    wire timer_sel    = mem_valid && (mem_addr[31:12] == 20'h10002);
+    wire unmapped_sel = mem_valid && !sram_sel && !gpio_sel && !uart_sel && !timer_sel;
 
     wire [31:0] sram_rdata;
     wire        sram_ready;
 
     wire [31:0] gpio_rdata;
     wire        gpio_ready;
+
+    wire [31:0] uart_rdata;
+    wire        uart_ready;
+    wire        uart_rx_irq;
+
+    wire [31:0] timer_rdata;
+    wire        timer_ready;
+    wire        timer_irq;
 
     reg         unmapped_ready;
     always @(posedge clk) begin
@@ -97,9 +111,11 @@ module soc_top #(
             unmapped_ready <= unmapped_sel && !unmapped_ready;
     end
 
-    assign mem_ready = sram_ready | gpio_ready | unmapped_ready;
-    assign mem_rdata = sram_sel ? sram_rdata :
-                       gpio_sel ? gpio_rdata :
+    assign mem_ready = sram_ready | gpio_ready | uart_ready | timer_ready | unmapped_ready;
+    assign mem_rdata = sram_sel  ? sram_rdata  :
+                       gpio_sel  ? gpio_rdata  :
+                       uart_sel  ? uart_rdata  :
+                       timer_sel ? timer_rdata :
                        32'hDEAD_BEEF;
 
     // -------------------------------------------------------------------------
@@ -133,10 +149,41 @@ module soc_top #(
         .rdata   (gpio_rdata),
         .ready   (gpio_ready),
         .led_out (gpio_leds),
-        .btn_in  (~btn_s2_n) // Converte ativo-baixo físico para ativo-alto lógico
+        .btn_in  (~btn_s2_n)
     );
 
-    // Converte ativo-alto lógico (1 = aceso) para ativo-baixo físico da placa
     assign led_n = ~gpio_leds;
+
+    // -------------------------------------------------------------------------
+    // Periférico UART (8N1 via USB-UART BL702)
+    // -------------------------------------------------------------------------
+    uart u_uart (
+        .clk     (clk),
+        .rst_n   (rst_n),
+        .sel     (uart_sel),
+        .addr    (mem_addr[3:0]),
+        .wstrb   (mem_wstrb),
+        .wdata   (mem_wdata),
+        .rdata   (uart_rdata),
+        .ready   (uart_ready),
+        .uart_tx (uart_tx),
+        .uart_rx (uart_rx),
+        .rx_irq  (uart_rx_irq)
+    );
+
+    // -------------------------------------------------------------------------
+    // Periférico Timer / SysTick (32-bit @ 27 MHz)
+    // -------------------------------------------------------------------------
+    timer u_timer (
+        .clk       (clk),
+        .rst_n     (rst_n),
+        .sel       (timer_sel),
+        .addr      (mem_addr[3:0]),
+        .wstrb     (mem_wstrb),
+        .wdata     (mem_wdata),
+        .rdata     (timer_rdata),
+        .ready     (timer_ready),
+        .timer_irq (timer_irq)
+    );
 
 endmodule

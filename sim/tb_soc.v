@@ -8,6 +8,8 @@ module tb_soc;
     reg        btn_s1_n = 1'b1; // Reset solto
     reg        btn_s2_n = 1'b1; // Botão S2 solto
     wire [5:0] led_n;
+    wire       uart_tx;
+    reg        uart_rx  = 1'b1; // Idle = 1
 
     // Oscilador 27 MHz (período ~37.037 ns)
     always #18.518 clk = ~clk;
@@ -19,7 +21,9 @@ module tb_soc;
         .clk      (clk),
         .btn_s1_n (btn_s1_n),
         .btn_s2_n (btn_s2_n),
-        .led_n    (led_n)
+        .led_n    (led_n),
+        .uart_tx  (uart_tx),
+        .uart_rx  (uart_rx)
     );
 
     reg [5:0] prev_led_n = 6'b111111;
