@@ -4,19 +4,27 @@ SIM       = sim
 SIM_BUILD = sim/build
 
 # Arquivos RTL e Testbench
-RTL_SRCS  = $(RTL)/soc_top.v $(RTL)/cpu/picorv32.v $(RTL)/mem/sram.v $(RTL)/periph/gpio.v $(RTL)/periph/uart.v $(RTL)/periph/timer.v
+RTL_SRCS  = $(RTL)/soc_top.v $(RTL)/cpu/picorv32.v $(RTL)/mem/bootrom.v $(RTL)/mem/sram.v $(RTL)/periph/gpio.v $(RTL)/periph/uart.v $(RTL)/periph/timer.v
 TB_FILE   = $(SIM)/tb_soc.v
 OUTPUT    = $(SIM_BUILD)/soc.vvp
 VCD_FILE  = $(SIM_BUILD)/soc.vcd
 
-.PHONY: all fw compile run wave test clean
+.PHONY: all boot fw upload compile run wave test clean
 
-# Alvo padrao: compila firmware C, compila RTL, roda simulacao e abre GTKWave
-all: fw compile run wave
+# Alvo padrao: compila bootloader, firmware C, compila RTL, roda simulacao e abre GTKWave
+all: boot fw compile run wave
 
-# Compila o firmware bare-metal C -> firmware/build/firmware.hex
+# Compila o bootloader (Boot ROM 2 KB) -> bootloader/build/bootloader.hex
+boot:
+	$(MAKE) -C bootloader
+
+# Compila o firmware bare-metal C -> firmware/build/firmware.bin / .hex
 fw:
 	$(MAKE) -C firmware
+
+# Envia firmware/build/firmware.bin para a placa via UART (ex.: make upload PORT=COM5)
+upload: fw
+	powershell -ExecutionPolicy Bypass -File scripts/upload_uart.ps1 -Port $(PORT)
 
 # Compila a simulacao do SoC com Icarus Verilog
 compile:
