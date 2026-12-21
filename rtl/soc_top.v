@@ -1,6 +1,7 @@
 module soc_top #(
-    parameter INIT_FILE = "firmware.hex",
-    parameter POR_BITS  = 6
+    parameter BOOT_INIT_FILE = "bootloader.hex",
+    parameter SRAM_INIT_FILE = "",
+    parameter POR_BITS       = 6
 ) (
     input  wire       clk,       // 27 MHz (pino 52)
     input  wire       btn_s1_n,  // Reset físico ativo-baixo (pino 3)
@@ -63,7 +64,7 @@ module soc_top #(
         .ENABLE_TRACE        (0),
         .REGS_INIT_ZERO      (1),
         .PROGADDR_RESET      (32'h0000_0000),
-        .STACKADDR           (32'h0000_2000)
+        .STACKADDR           (32'h0001_2000)
     ) u_cpu (
         .clk       (clk),
         .resetn    (rst_n),
@@ -78,16 +79,21 @@ module soc_top #(
 
     // -------------------------------------------------------------------------
     // Decodificação de endereços
-    //   0x0000_0000 - 0x0000_1FFF : SRAM  (8 KB)
-    //   0x1000_0000 - 0x1000_0FFF : GPIO  (4 KB)
-    //   0x1000_1000 - 0x1000_1FFF : UART  (4 KB)
-    //   0x1000_2000 - 0x1000_2FFF : Timer (4 KB)
+    //   0x0000_0000 - 0x0000_07FF : Boot ROM (2 KB, somente leitura)
+    //   0x0001_0000 - 0x0001_1FFF : SRAM     (8 KB, aplicacao)
+    //   0x1000_0000 - 0x1000_0FFF : GPIO     (4 KB)
+    //   0x1000_1000 - 0x1000_1FFF : UART     (4 KB)
+    //   0x1000_2000 - 0x1000_2FFF : Timer    (4 KB)
     // -------------------------------------------------------------------------
-    wire sram_sel     = mem_valid && (mem_addr[31:13] == 19'd0);
+    wire boot_sel     = mem_valid && (mem_addr[31:11] == 21'd0);
+    wire sram_sel     = mem_valid && (mem_addr[31:13] == 19'h00008);
     wire gpio_sel     = mem_valid && (mem_addr[31:12] == 20'h10000);
     wire uart_sel     = mem_valid && (mem_addr[31:12] == 20'h10001);
     wire timer_sel    = mem_valid && (mem_addr[31:12] == 20'h10002);
-    wire unmapped_sel = mem_valid && !sram_sel && !gpio_sel && !uart_sel && !timer_sel;
+    wire unmapped_sel = mem_valid && !boot_sel && !sram_sel && !gpio_sel && !uart_sel && !timer_sel;
+
+    wire [31:0] boot_rdata;
+    wire        boot_ready;
 
     wire [31:0] sram_rdata;
     wire        sram_ready;
@@ -111,18 +117,33 @@ module soc_top #(
             unmapped_ready <= unmapped_sel && !unmapped_ready;
     end
 
-    assign mem_ready = sram_ready | gpio_ready | uart_ready | timer_ready | unmapped_ready;
-    assign mem_rdata = sram_sel  ? sram_rdata  :
+    assign mem_ready = boot_ready | sram_ready | gpio_ready | uart_ready | timer_ready | unmapped_ready;
+    assign mem_rdata = boot_sel  ? boot_rdata  :
+                       sram_sel  ? sram_rdata  :
                        gpio_sel  ? gpio_rdata  :
                        uart_sel  ? uart_rdata  :
                        timer_sel ? timer_rdata :
                        32'hDEAD_BEEF;
 
     // -------------------------------------------------------------------------
-    // SRAM Interna (8 KB)
+    // Boot ROM (2 KB em 0x0000_0000)
+    // -------------------------------------------------------------------------
+    bootrom #(
+        .INIT_FILE (BOOT_INIT_FILE)
+    ) u_bootrom (
+        .clk   (clk),
+        .rst_n (rst_n),
+        .sel   (boot_sel),
+        .ad    (mem_addr[10:2]),
+        .dout  (boot_rdata),
+        .ready (boot_ready)
+    );
+
+    // -------------------------------------------------------------------------
+    // SRAM Principal (8 KB em 0x0001_0000)
     // -------------------------------------------------------------------------
     sram #(
-        .INIT_FILE (INIT_FILE)
+        .INIT_FILE (SRAM_INIT_FILE)
     ) u_sram (
         .clk   (clk),
         .rst_n (rst_n),

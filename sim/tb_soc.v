@@ -1,8 +1,9 @@
 `timescale 1ns / 1ps
 
 module tb_soc;
-    parameter INIT_FILE  = "firmware/build/firmware.hex";
-    parameter MAX_CYCLES = 20000;
+    parameter BOOT_INIT_FILE = "bootloader/build/bootloader.hex";
+    parameter SRAM_INIT_FILE = "firmware/build/firmware.hex";
+    parameter MAX_CYCLES     = 20000;
 
     reg        clk      = 1'b0;
     reg        btn_s1_n = 1'b1; // Reset solto
@@ -15,8 +16,9 @@ module tb_soc;
     always #18.518 clk = ~clk;
 
     soc_top #(
-        .INIT_FILE (INIT_FILE),
-        .POR_BITS  (3)
+        .BOOT_INIT_FILE (BOOT_INIT_FILE),
+        .SRAM_INIT_FILE (SRAM_INIT_FILE),
+        .POR_BITS       (3)
     ) dut (
         .clk      (clk),
         .btn_s1_n (btn_s1_n),
