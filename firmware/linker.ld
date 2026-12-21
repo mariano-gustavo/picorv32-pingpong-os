@@ -1,9 +1,9 @@
-/* Linker script para SoC PicoRV32 (8 KB SRAM em 0x0000_0000) */
+/* Linker script da Aplicacao (SRAM 8 KB em 0x0001_0000) */
 ENTRY(_start)
 
 MEMORY
 {
-    RAM (rwx) : ORIGIN = 0x00000000, LENGTH = 8K
+    RAM (rwx) : ORIGIN = 0x00010000, LENGTH = 8K
 }
 
 SECTIONS
@@ -33,5 +33,5 @@ SECTIONS
         _bss_end = .;
     } > RAM
 
-    _stack_top = ORIGIN(RAM) + LENGTH(RAM);
+    _stack_top = ORIGIN(RAM) + LENGTH(RAM); /* 0x0001_2000 */
 }
