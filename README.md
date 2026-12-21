@@ -26,11 +26,11 @@ Este projeto utiliza assistência de IA de forma delimitada (regras documentadas
 
 - **Placa:** Sipeed Tang Nano 9K (`GW1NR-LV9QN88PC6/I5`, clock `27 MHz`, 6 LEDs, 2 botões, USB-UART via BL702).
 - **CPU:** `picorv32` (`RV32IMC`, `ENABLE_MUL=1`, `ENABLE_DIV=1`).
-- **Memória:** 8 KB de SRAM unificada em BSRAM (`0x0000_0000` – `0x0000_1FFF`, *stack* em `0x0000_2000`).
+- **Memória:** 2 KB de **Boot ROM** (`0x0000_0000` – `0x0000_07FF`, bootloader UART) + 8 KB de **SRAM** (`0x0001_0000` – `0x0001_1FFF`, aplicação, *stack* em `0x0001_2000`).
 - **Periféricos MMIO (blocos de 4 KB a partir de `0x1000_0000`):**
   - `0x1000_0000` — **GPIO** (6 LEDs + Botão `S2`) — *Validado (sim + placa)*
-  - `0x1000_1000` — **UART** (USB-UART BL702) — *Validado (sim)*
-  - `0x1000_2000` — **Timer / SysTick** (32-bit @ 27 MHz) — *Validado (sim)*
+  - `0x1000_1000` — **UART** (USB-UART BL702) — *Validado (sim + placa)*
+  - `0x1000_2000` — **Timer / SysTick** (32-bit @ 27 MHz) — *Validado (sim + placa)*
   - `0x1000_3000` — **Controlador de IRQ** — *Planejado (Fase 2)*
 
 Documentação completa de pinagem, mapa de memória e registradores: **[docs/hardware.md](docs/hardware.md)** (esquemático da placa em [docs/Tang_Nano_9k_3672_Schematic.pdf](docs/Tang_Nano_9k_3672_Schematic.pdf)).
@@ -43,7 +43,8 @@ Documentação completa de pinagem, mapa de memória e registradores: **[docs/ha
 softcore-picorvv32/
 ├── rtl/                 # Verilog sintetizavel (soc_top.v, cpu/, mem/, periph/)
 ├── fpga/                # Projeto Gowin EDA (tang_nano_9k/) e constraints (.cst, .sdc)
-├── firmware/            # Firmware bare-metal em C/ASM (src/, inc/, linker.ld, Makefile)
+├── bootloader/          # Bootloader UART em C bare-metal (Boot ROM 2 KB em 0x0000_0000)
+├── firmware/            # Firmware bare-metal em C/ASM (SRAM 8 KB em 0x0001_0000)
 │   └── tests/           # Testes unitarios no PC host (gcc nativo, independente de RISC-V)
 ├── sim/                 # Testbenches de simulacao RTL (tb_sram.v, tb_gpio.v, tb_soc.v)
 ├── scripts/             # Scripts auxiliares (build_fw.ps1, bin2hex.ps1/.py, run_host_test.ps1)
@@ -80,17 +81,22 @@ make -C firmware/tests TEST=testafila SRCS="../src/queue.c"
 ```
 
 ### 4. Gravar na Sipeed Tang Nano 9K
-1. Abra `fpga/tang_nano_9k/tang_nano_9k.gprj` no **Gowin EDA**.
-2. Execute **Synthesize** → **Place & Route**.
-3. Grave o bitstream (`fpga/tang_nano_9k/impl/pnr/tang_nano_9k.fs`) via **Program Device** (`SRAM Program` para testes rápidos ou `embFlash` para gravação permanente).
+1. **Síntese inicial (apenas quando alterar o hardware Verilog ou o bootloader):** abra `fpga/tang_nano_9k/tang_nano_9k.gprj` no **Gowin EDA**, rode **Synthesize** → **Place & Route** e grave `fpga/tang_nano_9k/impl/pnr/tang_nano_9k.fs` via **Program Device** (`Embedded Flash Mode` para manter o bootloader permanente na placa).
+2. **Atualização rápida do firmware via UART (sem resintetizar a FPGA):** aperte o botão **`S1` (reset)** e, dentro da janela de 3 segundos do bootloader, envie o novo `firmware.bin` pela porta serial:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/upload_uart.ps1 -Port COM5
+   # ou: make upload PORT=COM5
+   ```
+   *(O bootloader valida o handshake `0x55 0xAA`, o tamanho e o **CRC-16/CCITT-FALSE** antes de saltar para `0x0001_0000`; se não houver upload em 3 s e já existir firmware na SRAM, ele salta automaticamente.)*
 
 ---
 
 ## Progresso Atual
 
-- **Hardware:** `sram.v` (`wre[3:0]`), `gpio.v` e `soc_top.v` validados na Tang Nano 9K; `uart.v` (`0x1000_1000`) e `timer.v` (`0x1000_2000`) implementados e validados em simulação (`iverilog`).
+- **Hardware (Fase 1 completa na Tang Nano 9K):** `bootrom.v`, `sram.v` (`wre[3:0]`), `gpio.v`, `uart.v`, `timer.v` e `soc_top.v` todos validados em simulação e na placa real.
+- **Bootloader UART:** implementado em C bare-metal (`bootloader/`) com handshake em 3 etapas, timeout via Timer, verificação CRC-16/CCITT-FALSE e upload em < 1 s via `scripts/upload_uart.ps1` (sem resintetizar a FPGA).
 - **Firmware / Mini-RTOS (PingPongOS):**
   - [x] **P0** — Fila genérica circular duplamente encadeada (`queue.h` / `queue.c`) validada no host (`testafila.c`).
   - [x] **P1/P2** — Troca de contexto cooperativa em RISC-V (`context.S` + `task_trampoline`) e gestão básica de tarefas (`ppos_core.c`) validadas na placa.
-  - [x] **P3** — Dispatcher, escalonador FCFS e `task_yield()` validados na Tang Nano 9K com tarefas cooperativas nos LEDs.
-  - [ ] **Próximos passos:** `UART` (`0x1000_1000`), `Timer` (`0x1000_2000`), escalonamento por prioridades (`P4`) e interrupções (`IRQ`, Fase 2).
+  - [x] **P3** — Dispatcher, escalonador FCFS e `task_yield()` validados na Tang Nano 9K (carregado via Bootloader UART).
+  - [ ] **Próximos passos:** driver de UART/logs no firmware, escalonamento por prioridades (`P4`), `task_sleep` com Timer e interrupções (`IRQ`, Fase 2).

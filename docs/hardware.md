@@ -11,8 +11,8 @@ Este documento define a arquitetura, o mapa de memória, os registradores MMIO e
 - **Reset:** Power-On Reset interno + botão físico `S1` (ativo-baixo)
 - **CPU:** `picorv32` (interface de memória nativa)
 - **Parâmetros Principais:**
-  - `PROGADDR_RESET = 32'h0000_0000`
-  - `STACKADDR = 32'h0000_2000`
+  - `PROGADDR_RESET = 32'h0000_0000` *(Boot ROM)*
+  - `STACKADDR = 32'h0001_2000` *(topo dos 8 KB de SRAM principal)*
   - `COMPRESSED_ISA = 1` (`RV32IMC`)
   - `ENABLE_MUL = 1`, `ENABLE_DIV = 1`
   - **Fase 2 (IRQ):** `ENABLE_IRQ = 1`, `ENABLE_IRQ_QREGS = 1`, `PROGADDR_IRQ = 32'h0000_0010`
@@ -42,24 +42,25 @@ Decodificação de endereços no barramento nativo do `picorv32`:
 
 | Faixa de Endereços | Tamanho | Periférico / Memória | Fase | Status |
 | :--- | :---: | :--- | :---: | :---: |
-| `0x0000_0000` – `0x0000_1FFF` | 8 KB | **SRAM Interna** (`sram.v`) | Fase 1 | Validado (sim + placa) |
+| `0x0000_0000` – `0x0000_07FF` | 2 KB | **Boot ROM** (`bootrom.v`, `bootloader.hex`) | Fase 1 | Validado (sim + placa) |
+| `0x0001_0000` – `0x0001_1FFF` | 8 KB | **SRAM Principal** (`sram.v`, aplicação) | Fase 1 | Validado (sim + placa) |
 | `0x1000_0000` – `0x1000_0FFF` | 4 KB | **GPIO** (6 LEDs + Botão S2) | Fase 1 | Validado (sim + placa) |
-| `0x1000_1000` – `0x1000_1FFF` | 4 KB | **UART** (USB-UART BL702) | Fase 1 | Validado (sim) |
-| `0x1000_2000` – `0x1000_2FFF` | 4 KB | **Timer / SysTick** (32-bit @ 27 MHz) | Fase 1 | Validado (sim) |
+| `0x1000_1000` – `0x1000_1FFF` | 4 KB | **UART** (USB-UART BL702) | Fase 1 | Validado (sim + placa) |
+| `0x1000_2000` – `0x1000_2FFF` | 4 KB | **Timer / SysTick** (32-bit @ 27 MHz) | Fase 1 | Validado (sim + placa) |
 | `0x1000_3000` – `0x1000_3FFF` | 4 KB | **Controlador de IRQ** | Fase 2 | Planejado |
 
 > Todos os registradores MMIO são acessados em palavras de 32 bits alinhadas (`offset` múltiplo de 4 bytes). Bits marcados como *Reservado* retornam `0` na leitura e devem ser escritos como `0`. Endereços não mapeados completam a transação em 1 ciclo e retornam `0xDEAD_BEEF` na leitura (evitando travamento do barramento).
 
 ### 3.1 Tamanho Total e Distribuição da Memória do Sistema
 
-- **Memória principal (SRAM unificada):** **8 KB (8.192 bytes / 2.048 palavras de 32 bits)** em BSRAM interna (`0x0000_0000` – `0x0000_1FFF`).
-  - Arquitetura **Von Neumann**: instruções e dados compartilham o mesmo bloco de 8 KB (não há ROM/Flash separada; a imagem `firmware.hex` é carregada na BSRAM durante a síntese).
+- **Boot ROM (somente leitura):** **2 KB (2.048 bytes / 512 palavras de 32 bits)** em BSRAM dedicada (`0x0000_0000` – `0x0000_07FF`), inicializada com `bootloader.hex` na síntese.
+- **Memória principal (SRAM unificada):** **8 KB (8.192 bytes / 2.048 palavras de 32 bits)** em BSRAM interna (`0x0001_0000` – `0x0001_1FFF`), onde o bootloader grava o `firmware.bin` recebido pela UART e salta para `0x0001_0000`.
 - **Espaço MMIO (Periféricos):** **16 KB** alocados (`0x1000_0000` – `0x1000_3FFF`), divididos em 4 blocos de 4 KB (`GPIO`, `UART`, `Timer`, `IRQ`).
 
 #### Distribuição Interna dos 8 KB de SRAM (`firmware/linker.ld`)
 
 ```text
-0x0000_2000  +-----------------------------------+  <- _stack_top (STACKADDR)
+0x0001_2000  +-----------------------------------+  <- _stack_top (STACKADDR)
              |              Stack                |
              |          (cresce para ↓)          |
              |                 v                 |
@@ -75,7 +76,7 @@ _bss_start   +-----------------------------------+
              +-----------------------------------+
              |  .text                            |  (código compilado em C)
              +-----------------------------------+
-0x0000_0000  |  .text.start (_start)             |  <- PROGADDR_RESET (start.S)
+0x0001_0000  |  .text.start (_start)             |  <- Entrada da aplicacao
              +-----------------------------------+
 ```
 
@@ -85,11 +86,9 @@ _bss_start   +-----------------------------------+
 
 ## 4. Especificação dos Periféricos
 
-### 4.1 SRAM Interna (`0x0000_0000` – `0x0000_1FFF`) — Fase 1
-- **Capacidade:** 8 KB (2048 palavras de 32 bits).
-- **Endereçamento:** `ad[10:0] = mem_addr[12:2]`.
-- **Escrita por byte:** `wre[3:0] = mem_wstrb[3:0]`, suportando instruções `sb`, `sh` e `sw`.
-- **Inicialização:** `$readmemh("firmware.hex", ram_block)`.
+### 4.1 Boot ROM (`0x0000_0000` – `0x0000_07FF`) e SRAM Interna (`0x0001_0000` – `0x0001_1FFF`) — Fase 1
+- **Boot ROM (`bootrom.v`):** 2 KB (512 palavras de 32 bits, somente leitura), inicializada com `bootloader.hex`. Executa no reset (`PROGADDR_RESET`), aguarda até 3 s (`Timer`) pelo handshake UART `0x55 0xAA` (`115200 8N1`), valida tamanho (`<= 8192`) e **CRC-16/CCITT-FALSE** (`0x1021`, init `0xFFFF`), grava o `firmware.bin` em `0x0001_0000` e salta para a aplicação (ou salta automaticamente no timeout se já houver firmware válido na SRAM).
+- **SRAM Principal (`sram.v`):** 8 KB (2048 palavras de 32 bits), `ad[10:0] = mem_addr[12:2]`, escrita por byte `wre[3:0] = mem_wstrb[3:0]` (`sb`, `sh`, `sw`).
 
 ---
 
@@ -162,7 +161,7 @@ Integra os periféricos do SoC às entradas `irq[31:0]` do `picorv32` (`ENABLE_I
 - **Fase 1 (Base do SoC + Periféricos por Polling):**
   - [x] Atualizar `rtl/mem/sram.v` para suportar `wre[3:0]` (`mem_wstrb`) + testbench `sim/tb_sram.v` *(validado em simulação e na Tang Nano 9K)*.
   - [x] Implementar `rtl/periph/gpio.v` e `rtl/soc_top.v` (CPU + SRAM + GPIO) + constraints da Tang Nano 9K (`fpga/constraints/`) *(validado em simulação e na Tang Nano 9K)*.
-  - [x] Implementar `rtl/periph/uart.v` (TX/RX 8N1) + testbench `sim/tb_uart.v` *(validado em simulação)*.
-  - [x] Implementar `rtl/periph/timer.v` (32-bit com `AUTO_RELOAD` e `MATCH`) + testbench `sim/tb_timer.v` *(validado em simulação)*.
+  - [x] Implementar `rtl/periph/uart.v` (TX/RX 8N1) + testbench `sim/tb_uart.v` *(validado em simulação e na Tang Nano 9K)*.
+  - [x] Implementar `rtl/periph/timer.v` (32-bit com `AUTO_RELOAD` e `MATCH`) + testbench `sim/tb_timer.v` *(validado em simulação e na Tang Nano 9K)*.
 - **Fase 2 (Interrupções):**
   - [ ] Habilitar `ENABLE_IRQ = 1` no `picorv32` em `rtl/soc_top.v`, implementar `rtl/periph/irq_ctrl.v` e conectar Timer, UART RX e Botão S2 + testbench de IRQ.
